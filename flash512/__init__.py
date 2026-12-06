@@ -22,7 +22,7 @@ try:
     try:
         __version__ = _pkg_version("flash512-vanguard")
     except PackageNotFoundError:  # running from a source checkout
-        __version__ = "3.0.2"
+        __version__ = "3.0.3"
 except ImportError:  # pragma: no cover
-    __version__ = "3.0.2"
+    __version__ = "3.0.3"
 __all__ = ["Flash512Vanguard", "SecureBuffer", "secure_open"]
