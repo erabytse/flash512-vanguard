@@ -1,8 +1,15 @@
 """
-Flash512Vanguard - Production-Ready Cryptographic Abstraction Layer v3.0
+Flash512Vanguard - Authenticated encryption layer (token format v3)
 
-A secure-by-default encryption library combining AES-256-GCM with memory-hard KDF.
-Designed for applications that need strong encryption without cryptographic expertise.
+Wraps AES-256-GCM (pyca/cryptography) and Argon2id (argon2-cffi) behind a
+small protect()/open() API with a self-describing, versioned token format.
+
+Security notes:
+- The Core Secret (FLASH512_VANGUARD_CORE) is bound as GCM associated data.
+  It authenticates tokens to a deployment; it is NOT an encryption key and
+  does not add confidentiality on its own.
+- KDF parameters read from a token are bounded before use (anti-DoS).
+- This library has not been independently audited.
 """
 
 import os
@@ -20,7 +27,7 @@ from argon2.low_level import hash_secret_raw, Type
 
 class Flash512Vanguard:
     """
-    Production-ready encryption engine using AES-256-GCM with Argon2id/PBKDF2.
+    Authenticated encryption engine using AES-256-GCM with Argon2id/PBKDF2.
     
     Token format (v3): version | kdf_type | kdf_params | salt | nonce | ciphertext
     All fields are base64-encoded and separated by dots.
@@ -38,6 +45,16 @@ class Flash512Vanguard:
     ARGON2_TIME_COST = int(os.environ.get('ARGON2_TIME_COST', 4))  # 4 iterations
     ARGON2_PARALLELISM = int(os.environ.get('ARGON2_PARALLELISM', 2))  # 2 threads
     
+    # Upper bounds for KDF parameters read from a token (anti-DoS).
+    # A forged token must never make open() allocate unbounded memory or CPU.
+    # Operators who really need larger values can raise these via env vars.
+    MAX_ARGON2_MEMORY_COST = int(os.environ.get('FLASH512_MAX_ARGON2_MEMORY_COST', 1_048_576))  # 1 GiB
+    MAX_ARGON2_TIME_COST = int(os.environ.get('FLASH512_MAX_ARGON2_TIME_COST', 16))
+    MAX_ARGON2_PARALLELISM = int(os.environ.get('FLASH512_MAX_ARGON2_PARALLELISM', 16))
+    MIN_PBKDF2_ITERATIONS = 10_000
+    MAX_PBKDF2_ITERATIONS = int(os.environ.get('FLASH512_MAX_PBKDF2_ITERATIONS', 5_000_000))
+    MAX_TOKEN_LENGTH = int(os.environ.get('FLASH512_MAX_TOKEN_LENGTH', 16 * 1024 * 1024))
+
     # PBKDF2 fallback parameters
     PBKDF2_ITERATIONS = 100_000
     PBKDF2_HASH = hashes.SHA512()
@@ -64,6 +81,40 @@ class Flash512Vanguard:
         cls._CORE_SECRET = core
         cls._INITIALIZED = True
     
+    @staticmethod
+    def _parse_kdf_params(kdf_params_str: str, expected_keys: set) -> dict:
+        """Parse 'k=v,k=v' KDF parameters strictly (exact keys, positive ints)."""
+        params = {}
+        for item in kdf_params_str.split(','):
+            key, sep, value = item.partition('=')
+            if not sep or key in params or not value.isdigit():
+                raise ValueError("Malformed KDF parameters")
+            params[key] = int(value)
+        if set(params) != expected_keys:
+            raise ValueError("Unexpected KDF parameters")
+        return params
+
+    @classmethod
+    def _check_argon2_bounds(cls, memory_cost: int, time_cost: int, parallelism: int) -> None:
+        """Reject Argon2 parameters outside safe bounds before any derivation."""
+        # Never reject tokens this deployment itself produces with its configured costs.
+        max_parallel = max(cls.MAX_ARGON2_PARALLELISM, cls.ARGON2_PARALLELISM)
+        max_time = max(cls.MAX_ARGON2_TIME_COST, cls.ARGON2_TIME_COST)
+        max_memory = max(cls.MAX_ARGON2_MEMORY_COST, cls.ARGON2_MEMORY_COST)
+        if not 1 <= parallelism <= max_parallel:
+            raise ValueError("Argon2 parallelism out of bounds")
+        if not 1 <= time_cost <= max_time:
+            raise ValueError("Argon2 time cost out of bounds")
+        if not 8 * parallelism <= memory_cost <= max_memory:
+            raise ValueError("Argon2 memory cost out of bounds")
+
+    @classmethod
+    def _check_pbkdf2_bounds(cls, iterations: int) -> None:
+        """Reject PBKDF2 iteration counts outside safe bounds."""
+        max_iterations = max(cls.MAX_PBKDF2_ITERATIONS, cls.PBKDF2_ITERATIONS)
+        if not cls.MIN_PBKDF2_ITERATIONS <= iterations <= max_iterations:
+            raise ValueError("PBKDF2 iterations out of bounds")
+
     @classmethod
     def _derive_key_argon2id(cls, secret: str, salt: bytes, 
                              memory_cost: int = None, 
@@ -180,6 +231,8 @@ class Flash512Vanguard:
         cls._initialize_core()
         
         try:
+            if not isinstance(token, str) or len(token) > cls.MAX_TOKEN_LENGTH:
+                raise ValueError("Invalid token")
             parts = token.split('.')
             
             # Detect token version by number of parts
@@ -218,21 +271,23 @@ class Flash512Vanguard:
                 
                 # Parse KDF parameters from token
                 if kdf_type == b'A':
-                    params = dict(p.split('=') for p in kdf_params_str.split(','))
+                    params = cls._parse_kdf_params(kdf_params_str, {'mem', 'time', 'parallel'})
+                    cls._check_argon2_bounds(params['mem'], params['time'], params['parallel'])
                     derived_key = cls._derive_key_argon2id(
                         user_secret, 
                         salt,
-                        memory_cost=int(params['mem']),
-                        time_cost=int(params['time']),
-                        parallelism=int(params['parallel'])
+                        memory_cost=params['mem'],
+                        time_cost=params['time'],
+                        parallelism=params['parallel']
                     )
                     kdf_name = 'Argon2id'
                 elif kdf_type == b'P':
-                    params = dict(p.split('=') for p in kdf_params_str.split(','))
+                    params = cls._parse_kdf_params(kdf_params_str, {'iter'})
+                    cls._check_pbkdf2_bounds(params['iter'])
                     derived_key = cls._derive_key_pbkdf2(
                         user_secret,
                         salt,
-                        iterations=int(params['iter'])
+                        iterations=params['iter']
                     )
                     kdf_name = 'PBKDF2'
                 else:

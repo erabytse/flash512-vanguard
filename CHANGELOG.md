@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.2] - 2026-12-06
+
+### Security
+
+- **Bounded KDF parameters in `open()`**: Argon2id memory/time/parallelism and PBKDF2
+  iterations read from a token are validated against upper bounds *before* any key
+  derivation. Previously a forged token could request unbounded memory or CPU (denial of
+  service). Bounds can be raised with `FLASH512_MAX_*` environment variables, and tokens
+  produced with the deployment's own configured costs are always accepted.
+- **Strict parsing of the KDF parameter field**: unknown, missing, duplicated or non-numeric
+  parameters are rejected.
+- **Maximum token length** (`FLASH512_MAX_TOKEN_LENGTH`, default 16 MiB).
+
+### Changed
+
+- Documentation now states that the library is not independently audited, and that the
+  Core Secret is bound as GCM associated data (authentication), not used as an encryption key.
+- Removed compliance claims (SOC 2, HIPAA, GDPR) and the inconsistent Apache 2.0 mention:
+  the project is MIT-licensed. `COMMERCIAL.md` rewritten accordingly.
+- Development status classifier set to Beta.
+- `flash512.__version__` now reads the installed package version (it reported 2.1.1).
+- `datetime.utcnow()` (deprecated) replaced by timezone-aware timestamps in the key manager.
+
+### Compatibility
+
+- No API change. All tokens produced by 3.0.x with default or configured parameters still open.
+
 ## [3.0.0] - 2026-06-29
 
 ### Added

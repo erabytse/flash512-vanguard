@@ -13,7 +13,7 @@ import os
 import hashlib
 import secrets
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, List
 from pathlib import Path
 
@@ -39,7 +39,7 @@ class AuditLogger:
     """
     Journalisation sécurisée des opérations sensibles.
     
-    Conforme aux exigences SOC2, HIPAA, RGPD pour le tracking d'audit.
+    Local audit trail of sensitive operations (no compliance certification implied).
     """
     
     def __init__(self, log_path: Optional[Path] = None, enabled: bool = True):
@@ -90,7 +90,7 @@ class AuditLogger:
             "key_id": key_id,
             "old_hash_prefix": old_hash[:8] if old_hash else None,
             "new_hash_prefix": new_hash[:8] if new_hash else None,
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": datetime.now(timezone.utc).isoformat()
         })
     
     def log_secret_access(self, key_id: str, success: bool, reason: str = None):
@@ -99,7 +99,7 @@ class AuditLogger:
             "key_id": key_id,
             "success": success,
             "reason": reason,
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": datetime.now(timezone.utc).isoformat()
         })
 
 
@@ -247,7 +247,7 @@ class KeyManager:
         # Enregistrement (mémoire uniquement - pas de persistance par défaut)
         self._keys[key_id] = secret
         self._key_metadata[key_id] = {
-            'created_at': datetime.utcnow().isoformat(),
+            'created_at': datetime.now(timezone.utc).isoformat(),
             'secret_hash': self.hash_secret(secret),
             'metadata': metadata or {}
         }
@@ -310,7 +310,7 @@ class KeyManager:
         old_secret = self._keys[key_id]
         self._keys[key_id] = new_secret
         self._key_metadata[key_id]['secret_hash'] = self.hash_secret(new_secret)
-        self._key_metadata[key_id]['rotated_at'] = datetime.utcnow().isoformat()
+        self._key_metadata[key_id]['rotated_at'] = datetime.now(timezone.utc).isoformat()
         
         # Audit
         self.audit.log_key_rotation(key_id, old_hash, self._key_metadata[key_id]['secret_hash'])

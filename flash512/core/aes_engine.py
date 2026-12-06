@@ -1,6 +1,7 @@
 """
 Flash512-Vanguard Pro: AES-256-GCM Engine
-Standard industriel NIST/FIPS, hardware-accelerated, audité.
+Secondary engine based on pyca/cryptography AES-GCM (not independently audited).
+Prefer flash512.engine.Flash512Vanguard (token format v3) for new code.
 
 Ce module remplace l'algorithme custom pour la production.
 L'ancien algorithme reste disponible via flash512.compat.legacy_wrapper
