@@ -10,6 +10,7 @@
 
 A secure-by-default encryption library that combines AES-256-GCM with memory-hard key derivation (Argon2id/PBKDF2). Designed for applications that need strong encryption without requiring cryptographic expertise.
 
+[![CI](https://github.com/erabytse/Flash512-vanguard/actions/workflows/ci.yaml/badge.svg)](https://github.com/erabytse/Flash512-vanguard/actions/workflows/ci.yaml)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
