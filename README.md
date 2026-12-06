@@ -2,7 +2,12 @@
 
 # Flash512-Vanguard
 
-**Production-Ready Cryptographic Abstraction Layer for Python**
+**Authenticated encryption layer for Python (AES-256-GCM + Argon2id)**
+
+> **Status: Beta, not independently audited.** The library wraps well-known primitives
+> from `cryptography` and `argon2-cffi`, but the wrapper itself has not had a third-party
+> security review yet. Review it before relying on it for sensitive data.
+
 A secure-by-default encryption library that combines AES-256-GCM with memory-hard key derivation (Argon2id/PBKDF2). Designed for applications that need strong encryption without requiring cryptographic expertise.
 
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
@@ -110,10 +115,16 @@ v3 | kdf_type | kdf_params | salt | nonce | ciphertext
 
 **What Flash512-Vanguard Protects Against**:
 
-✅ Database Breach: If an attacker steals your database, they cannot decrypt tokens without:
+✅ Database Breach: If an attacker steals your database, they cannot decrypt tokens without the
+user's password. Each guess costs a full Argon2id derivation (memory-hard).
 
-- The user's password
-- The Core Secret (server-side environment variable)
+ℹ️ The Core Secret (`FLASH512_VANGUARD_CORE`) is bound to each token as GCM *associated data*.
+It ties tokens to your deployment and makes forged or foreign tokens fail authentication.
+It is **not** an encryption key: someone who knows the user's password can still recover the
+plaintext without it. Do not rely on it as a second encryption factor.
+
+✅ Malicious tokens (since 3.0.2): KDF parameters stored in a token are checked against upper
+bounds before any derivation, so a forged token cannot exhaust server memory or CPU.
 
 ✅ Tampering: GCM authentication detects any modification to tokens
 

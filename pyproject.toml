@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "flash512-vanguard"
-version = "3.0.1"
-description = "Production-ready cryptographic abstraction layer for Python applications"
+version = "3.0.2"
+description = "Authenticated encryption layer for Python: AES-256-GCM + Argon2id behind a small protect()/open() API"
 readme = "README.md"
 requires-python = ">=3.8"
 license = "MIT"
@@ -25,7 +25,7 @@ keywords = [
     "secure-by-default"
 ]
 classifiers = [
-    "Development Status :: 5 - Production/Stable",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
@@ -90,7 +90,7 @@ line-length = 100
 target-version = ['py38', 'py39', 'py310', 'py311', 'py312']
 
 [tool.mypy]
-python_version = "3.8"
+python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true

@@ -4,7 +4,7 @@
 
 | Version | Supported                                 |
 | ------- | ----------------------------------------- |
-| 3.x     | :white_check_mark:                        |
+| 3.0.x (latest: 3.0.2) | :white_check_mark:          |
 | 2.x     | :warning: (Legacy, security patches only) |
 | < 2.0   | :x:                                       |
 
@@ -14,7 +14,8 @@
 
 ### Assets Protected
 
-1. **Confidentiality:** Encrypted data cannot be read without the user's password and Core Secret
+1. **Confidentiality:** Encrypted data cannot be read without the user's password (the Core Secret is
+   bound as GCM associated data: it authenticates tokens to a deployment but is not an encryption key)
 2. **Integrity:** Tampered tokens are detected and rejected (GCM authentication)
 3. **Memory Safety:** Sensitive data is protected from swap files and core dumps
 
@@ -22,7 +23,8 @@
 
 | Threat              | Mitigation                                                                   |
 | ------------------- | ---------------------------------------------------------------------------- |
-| Database breach     | Tokens are encrypted with AES-256-GCM; attacker needs password + Core Secret |
+| Database breach     | Tokens are encrypted with AES-256-GCM; attacker must guess the password (Argon2id per guess) |
+| Malicious token (DoS) | KDF parameters read from a token are bounded before derivation (since 3.0.2) |
 | Token tampering     | GCM authentication tag detects modifications                                 |
 | Memory scraping     | mlock() prevents swapping; SecureBuffer auto-wipes                           |
 | Brute-force attacks | Argon2id is memory-hard (resistant to GPU/ASIC)                              |
@@ -55,9 +57,10 @@
 
 ### Responsible Disclosure Process
 
-1. **Email:** Send details to [security@flash512-vanguard.dev](mailto:security@flash512-vanguard.dev)
-   - Include: Vulnerability description, steps to reproduce, potential impact
-   - PGP key available at [PGP.txt](PGP.txt)
+1. **Report privately** through GitHub: *Security* tab → *Report a vulnerability*
+   (<https://github.com/erabytse/flash512-vanguard/security/advisories/new>).
+   Include a description, steps to reproduce and the potential impact.
+   If you cannot use GitHub, write to contact@fbfconsulting.org with "SECURITY" in the subject.
 
 2. **Acknowledgment:** We will acknowledge receipt within 48 hours
 
@@ -172,11 +175,8 @@ pip install --upgrade flash512-vanguard cryptography argon2-cffi
 
 ### Security Audits
 
-| Date       | Auditor  | Scope             | Report       |
-| ---------- | -------- | ----------------- | ------------ |
-| 2026-06-29 | Internal | v3.0 architecture | Audit Report |
-
-> **We welcome third-party security audits. If you conduct one, please share the results.**
+No independent third-party audit has been performed yet. Reviews are welcome: if you
+review the code, please share your findings through the private reporting channel above.
 
 ---
 
