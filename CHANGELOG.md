@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Development status classifier set to Beta.
 - `flash512.__version__` now reads the installed package version (it reported 2.1.1).
 - `datetime.utcnow()` (deprecated) replaced by timezone-aware timestamps in the key manager.
+- Code formatted with black and type annotations completed: `black --check` and `mypy` now pass.
+  No runtime behavior change (verified by AST comparison and the full test suite).
 
 ### Compatibility
 

@@ -92,8 +92,9 @@ def test_configured_costs_above_default_bounds_still_open():
     """A deployment that raised its own Argon2 costs keeps opening its tokens."""
     # The real derivation is stubbed: 2 GB of Argon2 memory would be too heavy for CI.
     fake_key = lambda *args, **kwargs: b"k" * 32  # noqa: E731
-    with mock.patch.object(Flash512Vanguard, "ARGON2_MEMORY_COST", 2_000_000), \
-         mock.patch.object(Flash512Vanguard, "_derive_key_argon2id", side_effect=fake_key):
+    with mock.patch.object(Flash512Vanguard, "ARGON2_MEMORY_COST", 2_000_000), mock.patch.object(
+        Flash512Vanguard, "_derive_key_argon2id", side_effect=fake_key
+    ):
         token = Flash512Vanguard.protect(b"payload", "Password123!", use_argon2=True)
         params = b64decode(token.split(".")[2]).decode()
         assert "mem=2000000" in params
